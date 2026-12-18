@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Treatment from './Treatment.jsx';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 const GITHUB_URL = 'https://github.com/mfarthas-al/tomato-leaf-disease-detection';
@@ -378,6 +379,11 @@ export default function App() {
                   </li>
                 ))}
               </ul>
+
+              <Treatment
+                treatment={result.treatment}
+                colors={Object.fromEntries(Object.entries(DISEASES).map(([k, v]) => [k, v.color]))}
+              />
             </>
           )}
 
@@ -405,8 +411,8 @@ export default function App() {
           </div>
           <div className="step">
             <span className="step-num">3</span>
-            <h3>Clear result</h3>
-            <p>Each finding is shown with its location on the leaf, so several diseases on one leaf are reported separately.</p>
+            <h3>Result and advice</h3>
+            <p>Each finding is marked on the leaf, followed by treatment and prevention steps from a curated knowledge base based on Department of Agriculture Sri Lanka guidance.</p>
           </div>
         </div>
       </section>

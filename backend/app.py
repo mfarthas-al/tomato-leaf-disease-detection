@@ -7,12 +7,16 @@ so it needs no PyTorch and fits in a free Render instance:
 1. Leaf validator (EfficientNet-B0): checks the photo is a tomato leaf.
 2. Detector (YOLOv8s): finds Early Blight, Late Blight, Leaf Miner and healthy areas.
 
+Treatment and prevention advice for each disease found comes straight from
+knowledge_base.json (sourced mainly from the Department of Agriculture Sri Lanka).
+
 Routes:
   GET  /health   status check, also used by the keep-alive job
-  POST /predict  form-data field "image" -> detections + annotated image
+  POST /predict  form-data field "image" -> detections, annotated image, treatment advice
 """
 
 import base64
+import json
 import os
 from pathlib import Path
 
@@ -47,6 +51,70 @@ CONF_THRESHOLD = 0.30
 IOU_THRESHOLD = 0.45
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_SIDE = 1600  # large photos are shrunk first to save memory and time
+
+# Treatment knowledge base
+KB = json.loads((Path(__file__).resolve().parent / "knowledge_base.json").read_text(encoding="utf-8"))
+KB_KEYS = {"Early_Blight": "early_blight", "Late_Blight": "late_blight", "Leaf_Miner": "leaf_miner"}
+UNVERIFIED_SOURCES = {"GENERAL_IPM_UNVERIFIED"}
+
+
+def source_info(source_id):
+    for s in KB["metadata"]["sources"]:
+        if s["id"] == source_id:
+            return {"id": source_id, "name": s["name"], "url": s.get("url") or None,
+                    "verified": source_id not in UNVERIFIED_SOURCES}
+    return {"id": None, "name": source_id, "url": None, "verified": True}
+
+
+def disease_advice(class_name):
+    d = KB["diseases"][KB_KEYS[class_name]]
+    t = d["treatment"]
+    return {
+        "class_name": class_name,
+        "name": d["name"],
+        "scientific_name": d.get("scientific_name"),
+        "type": d.get("type"),
+        "sprays": [{
+            "product": c.get("fungicide") or c.get("insecticide") or c.get("product"),
+            "dosage": c.get("dosage"),
+            "interval": c.get("interval"),
+            "pre_harvest_interval": c.get("pre_harvest_interval"),
+            "action": c.get("type"),
+            "source": source_info(c.get("source")),
+        } for c in t.get("chemical", [])],
+        "biological": [{
+            "agent": b.get("agent"),
+            "kind": b.get("type"),
+            "source": source_info(b.get("source")),
+        } for b in t.get("biological", [])],
+        "tips": t.get("application_tips", []),
+        "prevention": [{"category": p["category"], "practices": p["practices"]} for p in d.get("prevention", [])],
+    }
+
+
+def combined_advice(diseases):
+    """Guidance for treating several detected problems together."""
+    blights = {"Early_Blight", "Late_Blight"} & diseases
+    notes = KB["co_occurrence_guidance"]["notes"]
+    picked = []
+    if len(blights) == 2:
+        picked.append(notes[0])
+    if "Leaf_Miner" in diseases and blights:
+        picked.append(notes[1])
+    if len(blights) == 2 and "Leaf_Miner" in diseases:
+        picked.append(notes[2])
+    return [{"topic": n["topic"], "text": n["text"], "source": source_info(n["source"])} for n in picked]
+
+
+def treatment_for(diseases_found):
+    found = {d for d in diseases_found if d in KB_KEYS}
+    if not found:
+        return None
+    return {
+        "diseases": [disease_advice(d) for d in sorted(found)],
+        "combined": combined_advice(found),
+    }
+
 
 opts = ort.SessionOptions()
 opts.intra_op_num_threads = 1
@@ -194,6 +262,7 @@ def predict():
         "diseases_found": diseases_found,
         "multiple_diseases": len([d for d in diseases_found if d != "Healthy"]) >= 2,
         "annotated_image": encode_image(draw_detections(img, detections)),
+        "treatment": treatment_for(diseases_found),
     })
 
 

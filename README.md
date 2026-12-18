@@ -14,14 +14,22 @@ Built as my component of **TomatoDoc**, our final-year research project at SLIIT
    so photos of other plants or objects are turned away.
 2. **Disease detection:** a YOLOv8 object detection model finds and boxes every affected
    area on the leaf.
-3. **Result:** the website shows the marked-up photo and lists each disease found.
+3. **Result and advice:** the website shows the marked-up photo, lists each disease found,
+   and shows treatment and prevention steps for it from a curated knowledge base based mainly
+   on Department of Agriculture Sri Lanka guidance.
+
+The web demo shows the knowledge-base advice as written. The full TomatoDoc app (in
+`research/`) uses Retrieval-Augmented Generation instead: it retrieves the relevant entries
+from ChromaDB and has Gemini write a combined answer. That version needs more memory than
+the free hosting plan allows.
 
 ## Repository layout
 
 ```
 frontend/   React (Vite) website, hosted on Vercel
 backend/    Flask API that runs both models with ONNX Runtime, hosted on Render
-  models/   the trained models exported to ONNX
+  models/                the trained models exported to ONNX
+  knowledge_base.json    treatment and prevention advice, with sources
 research/   the research work behind the models
   pipeline/            data preparation, YOLOv8 training, evaluation, leaf validator
                        training, and the original production API with RAG treatment advice
@@ -86,7 +94,7 @@ named `API_URL` with your Render URL. The keep-alive workflow then calls `/healt
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/health` | Status check |
-| POST | `/predict` | Form field `image` (JPG or PNG, up to 10 MB). Returns the diseases found, each detection's box and confidence, and the marked-up image as base64 JPEG. |
+| POST | `/predict` | Form field `image` (JPG or PNG, up to 10 MB). Returns the diseases found, each detection's box and confidence, the marked-up image as base64 JPEG, and treatment advice from `backend/knowledge_base.json`. |
 
 ## About the project
 
