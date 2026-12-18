@@ -1,0 +1,18 @@
+# Render Blueprint for the detection API (free plan).
+# In Render: New > Blueprint, pick this repository, and it creates the service below.
+services:
+  - type: web
+    name: tomato-leaf-disease-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One worker keeps memory well under the free plan's 512 MB.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      # Set this to your Vercel URL (comma-separated for several) to only allow calls from the site.
+      - key: ALLOWED_ORIGINS
+        value: "*"

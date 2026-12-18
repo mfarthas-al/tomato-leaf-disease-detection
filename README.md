@@ -1,71 +1,103 @@
 # Tomato Leaf Disease Detection
 
-Multi-disease detection for tomato leaves using YOLOv8, built as my component of
-**TomatoDoc**, our final-year research project at SLIIT (R26-SE-032, 2026): an
-AI-driven decision support app for tomato farmers in Sri Lanka.
+Upload a photo of a tomato leaf and the system finds Early Blight, Late Blight and Leaf
+Miner on it, even when more than one disease appears on the same leaf.
 
-A farmer takes a photo of a tomato leaf in the mobile app. The system checks that
-the photo is a tomato leaf, finds every disease visible on it, and returns
-treatment advice drawn from an agricultural knowledge base.
+Built as my component of **TomatoDoc**, our final-year research project at SLIIT
+(R26-SE-032, 2026): an AI-driven decision support system for tomato farmers in Sri Lanka.
 
-## What it does
+**Live demo:** _add your Vercel link here_
 
-- **Detects multiple diseases in one photo:** Early Blight, Late Blight and Leaf
-  Miner, plus healthy leaves, using a YOLOv8 object detection model.
-- **Rejects photos that aren't tomato leaves:** an EfficientNet classifier runs
-  first, so unrelated images never reach the detector.
-- **Gives treatment advice:** a Retrieval-Augmented Generation (RAG) advisor finds
-  the relevant guidance in a curated knowledge base (ChromaDB) and Gemini writes
-  the answer from it.
-- **Keeps scan history:** each scan is saved to Firestore so farmers can look back
-  at past results.
-- **Runs in the cloud:** a Flask REST API in a Docker container on Google Cloud Run,
-  used by a React Native (Expo) mobile app.
+## How it works
+
+1. **Leaf check:** an EfficientNet image classifier confirms the photo shows a tomato leaf,
+   so photos of other plants or objects are turned away.
+2. **Disease detection:** a YOLOv8 object detection model finds and boxes every affected
+   area on the leaf.
+3. **Result:** the website shows the marked-up photo and lists each disease found.
 
 ## Repository layout
 
 ```
-pipeline/
-  stage1_data_preparation/   merge datasets and create train/val/test splits
-  stage2_model_training/     train YOLOv8 models (n, s and m variants)
-  stage3_evaluation/         evaluate and compare the trained models
-  stage4_inference/          production API (app_mobile.py), leaf validator,
-                             RAG advisor (rag.py, ingest.py, knowledge_base.json)
-output/metrics/              evaluation charts and results
-mobile-app-module/           disease detection screens and API client from the
-                             TomatoDoc React Native app
-Dockerfile                   container image for Google Cloud Run
+frontend/   React (Vite) website, hosted on Vercel
+backend/    Flask API that runs both models with ONNX Runtime, hosted on Render
+  models/   the trained models exported to ONNX
+research/   the research work behind the models
+  pipeline/            data preparation, YOLOv8 training, evaluation, leaf validator
+                       training, and the original production API with RAG treatment advice
+  output/metrics/      evaluation charts and results
+  mobile-app-module/   disease detection screens from the TomatoDoc React Native app
+.github/workflows/keep-alive.yml   pings the API every 10 minutes so it stays awake
+render.yaml                        Render settings for the API
 ```
 
 ## Technologies
 
-Python, PyTorch, Ultralytics YOLOv8, EfficientNet, OpenCV, Flask, ChromaDB,
-Sentence Transformers, Gemini API, Docker, Google Cloud Run, Firestore,
-React Native (Expo)
+- **Machine learning:** Python, PyTorch, Ultralytics YOLOv8, EfficientNet, OpenCV, ONNX Runtime
+- **Backend:** Flask, Gunicorn, hosted on Render
+- **Frontend:** React, Vite, hosted on Vercel
+- **Research version (TomatoDoc app):** RAG treatment advice with ChromaDB and the Gemini API,
+  Firestore, Docker, Google Cloud Run, React Native (Expo)
 
-## Running the API locally
+## Run it locally
 
-Datasets and trained model weights are not included in this repository because of
-their size.
+Backend (needs Python 3.11):
 
 ```bash
-pip install -r pipeline/stage4_inference/requirements.txt
-cd pipeline/stage4_inference
-python ingest.py        # build the knowledge base vector store
-python app_mobile.py    # starts the API on port 5002
+cd backend
+pip install -r requirements.txt
+python app.py
 ```
 
-The API expects the YOLOv8 weights at `models/yolov8s_compare/weights/best.pt`,
-the leaf validator at `models/leaf_validator.pth`, and a `GEMINI_API_KEY`
-environment variable for treatment advice.
+The API starts on http://localhost:5000.
+
+Frontend (needs Node.js 18 or later), in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. To point the site at a different API, copy `.env.example` to
+`.env` and set `VITE_API_URL`.
+
+## Deploy
+
+**API on Render (free):**
+
+1. In Render, choose **New > Blueprint** and select this repository. It reads `render.yaml`
+   and creates the `tomato-leaf-disease-api` web service.
+2. When it is live, open `https://<your-service>.onrender.com/health` to check it.
+
+**Website on Vercel (free):**
+
+1. In Vercel, choose **Add New > Project** and import this repository.
+2. Set **Root Directory** to `frontend`. Vercel detects Vite automatically.
+3. Add the environment variable `VITE_API_URL` with your Render URL, then deploy.
+
+**Keep the API awake:** Render's free plan sleeps after 15 minutes without requests. In
+GitHub, go to **Settings > Secrets and variables > Actions > Variables** and add a variable
+named `API_URL` with your Render URL. The keep-alive workflow then calls `/health` every
+10 minutes.
+
+## API
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/health` | Status check |
+| POST | `/predict` | Form field `image` (JPG or PNG, up to 10 MB). Returns the diseases found, each detection's box and confidence, and the marked-up image as base64 JPEG. |
 
 ## About the project
 
-TomatoDoc was built by a team of four. This repository contains only my part:
-leaf disease detection. The other components (nutrient deficiency, fruit disease,
-disease monitoring and price prediction) were built by my teammates.
+TomatoDoc was built by a team of four. This repository contains only my part: leaf disease
+detection. The other components (nutrient deficiency, fruit disease, disease monitoring and
+price prediction) were built by my teammates.
 
 Supervisor: Mr Bimal Gunapala. Co-supervisor: Mr Eishan Weerasinghe.
+
+The sample photos on the website come from public tomato leaf datasets on Roboflow Universe,
+published under CC BY 4.0.
 
 ## Author
 

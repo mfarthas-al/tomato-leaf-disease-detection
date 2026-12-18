@@ -1,15 +1,21 @@
-# Trained model weights and datasets are too large for GitHub
-models/
-data/
-runs/
+# Original PyTorch weights and datasets used for research are too large for GitHub.
+# The web API's ONNX models in backend/models/ ARE tracked.
+/research/models/
+/research/data/
+/research/runs/
+*.pt
+*.pth
 
 # Secrets and local environment
 .env
-*.env
+.env.local
+
+# Frontend build output and packages
+node_modules/
+dist/
 
 # Generated vector store and Python caches
 chroma_db/
-**/chroma_db/
 __pycache__/
 *.pyc
 .venv/
