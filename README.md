@@ -6,7 +6,7 @@ Miner on it, even when more than one disease appears on the same leaf.
 Built as my component of **TomatoDoc**, our final-year research project at SLIIT
 (R26-SE-032, 2026): an AI-driven decision support system for tomato farmers in Sri Lanka.
 
-**Live demo:** _add your Vercel link here_
+**Live demo:** https://tomato-leaf-disease-detection-tau.vercel.app
 
 ## How it works
 

@@ -13,6 +13,6 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
-      # Set this to your Vercel URL (comma-separated for several) to only allow calls from the site.
+      # Only the website (and local development) may call the API from a browser.
       - key: ALLOWED_ORIGINS
-        value: "*"
+        value: "https://tomato-leaf-disease-detection-tau.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
